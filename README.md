@@ -4,7 +4,7 @@
 
 # Bloomhaven — a cozy gardening game
 
-Bloomhaven is an original gardening game built for the [make.fun best gardening game bounty](https://make.fun/bounty/best-gardening-game-20261201-2200). Till the soil, plant seeds, water them, chase off weeds and pests, harvest, and sell at the seed stall — through Spring, Summer, Autumn and Winter, each with its own coin goal and in-season crops that pay 1.5×.
+Bloomhaven is an original gardening game built for the [make.fun best gardening game bounty](https://make.fun/bounty/best-gardening-game-20261201-2200). Neighbour Marigold has trusted you with her last seed packets: one year, four seasons, to turn a weedy plot into the garden that feeds the whole lane. Till the soil, plant seeds, water them, chase off weeds and pests, harvest, and sell at the seed stall. Pip the garden cat supervises from the pond, the hive tree's bees hurry your beds along, and every season brings its own coin goal and in-season crops that pay 1.5×.
 
 ## Play
 

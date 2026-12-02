@@ -166,9 +166,11 @@ export function drawStall(ctx, world, t) {
   ctx.fillStyle = '#fff6e8';
   ctx.font = 'bold 15px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('SEED STALL', 85, 96);
+  // Both lines sit inside the counter (y 62..114): the hint used to sit on
+  // its bottom edge and clip.
+  ctx.fillText('SEED STALL', 85, 88);
   ctx.font = '11px system-ui, sans-serif';
-  ctx.fillText('press B · sell harvest', 85, 112);
+  ctx.fillText('press B · sell harvest', 85, 104);
   ctx.restore();
 }
 

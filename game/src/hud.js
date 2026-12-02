@@ -153,41 +153,43 @@ export function drawHudBottom(ctx, world, hint) {
 export function drawShop(ctx, world) {
   ctx.fillStyle = 'rgba(20,24,12,0.55)';
   ctx.fillRect(0, 0, 1280, 480);
-  const x = 340; const y = 20; const w = 600; const h = 440;
+  // The panel sits between the top HUD and the bottom HUD, so the season
+  // calendar and the seed/harvest bars stay visible while the shop is open.
+  const x = 340; const y = 80; const w = 600; const h = 380;
   plate(ctx, x, y, w, h, 16);
   text(ctx, '🌻 Seed Stall — Bloomhaven Market', x + w / 2, y + 32, 20, '#ffe066', 'center', true);
   text(ctx, 'In-season crops sell for 1.5× · out of season 0.75× · bees help nearby beds grow', x + w / 2, y + 52, 13, '#d8e8c8', 'center');
   const rects = [];
   CROP_ORDER.forEach((id, i) => {
     const crop = CROPS[id];
-    const ry = y + 66 + i * 40;
+    const ry = y + 66 + i * 30;
     const locked = world.level < crop.unlockLevel;
     const afford = world.coins >= crop.seedCost;
     ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)';
-    ctx.fillRect(x + 16, ry, w - 32, 34);
+    ctx.fillRect(x + 16, ry, w - 32, 28);
     ctx.font = '20px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.globalAlpha = locked ? 0.4 : 1;
-    ctx.fillText(CROP_GLYPH[id], x + 30, ry + 25);
+    ctx.fillText(CROP_GLYPH[id], x + 30, ry + 21);
     ctx.globalAlpha = 1;
     const seasonTag = crop.seasons.includes(seasonOf(world.day).name) ? '★ in season' : `· ${crop.seasons.join('/')}`;
-    text(ctx, `${crop.name} — ${crop.blurb}`, x + 62, ry + 17, 13, '#ffffff', 'left', true);
-    text(ctx, `${seasonTag} · sells ${cropPrice(id, world.day)} 🪙 · own ${world.seeds[id] || 0}`, x + 62, ry + 31, 11, '#c8d8c0');
+    text(ctx, `${crop.name} — ${crop.blurb}`, x + 62, ry + 12, 13, '#ffffff', 'left', true);
+    text(ctx, `${seasonTag} · sells ${cropPrice(id, world.day)} 🪙 · own ${world.seeds[id] || 0}`, x + 62, ry + 24, 11, '#c8d8c0');
     if (locked) {
-      text(ctx, `Unlocks Lv ${crop.unlockLevel}`, x + w - 30, ry + 22, 13, '#ffb3a0', 'right', true);
+      text(ctx, `Unlocks Lv ${crop.unlockLevel}`, x + w - 30, ry + 18, 13, '#ffb3a0', 'right', true);
     } else {
       const bw = 92;
       ctx.fillStyle = afford ? '#4d9b3a' : 'rgba(255,255,255,0.2)';
       ctx.beginPath();
-      ctx.moveTo(x + w - 30 - bw + 8, ry + 4);
-      ctx.arcTo(x + w - 30, ry + 4, x + w - 30, ry + 30, 8);
-      ctx.arcTo(x + w - 30, ry + 30, x + w - 30 - bw, ry + 30, 8);
-      ctx.arcTo(x + w - 30 - bw, ry + 30, x + w - 30 - bw, ry + 4, 8);
-      ctx.arcTo(x + w - 30 - bw, ry + 4, x + w - 30 - bw + 8, ry + 4, 8);
+      ctx.moveTo(x + w - 30 - bw + 8, ry + 3);
+      ctx.arcTo(x + w - 30, ry + 3, x + w - 30, ry + 27, 8);
+      ctx.arcTo(x + w - 30, ry + 27, x + w - 30 - bw, ry + 27, 8);
+      ctx.arcTo(x + w - 30 - bw, ry + 27, x + w - 30 - bw, ry + 3, 8);
+      ctx.arcTo(x + w - 30 - bw, ry + 3, x + w - 30 - bw + 8, ry + 3, 8);
       ctx.closePath();
       ctx.fill();
-      text(ctx, `Buy ${crop.seedCost} 🪙`, x + w - 30 - bw / 2, ry + 23, 13, '#ffffff', 'center', true);
-      rects.push({ action: 'buy', id, x: x + w - 30 - bw, y: ry + 4, w: bw, h: 26 });
+      text(ctx, `Buy ${crop.seedCost} 🪙`, x + w - 30 - bw / 2, ry + 19, 13, '#ffffff', 'center', true);
+      rects.push({ action: 'buy', id, x: x + w - 30 - bw, y: ry + 3, w: bw, h: 24 });
     }
   });
   const value = CROP_ORDER.reduce((s, id) => s + (world.harvest[id] || 0) * cropPrice(id, world.day), 0);
@@ -217,8 +219,11 @@ export function shopHit(rects, mx, my) {
 }
 
 export function drawTitle(ctx, world, best, t = 0) {
-  ctx.fillStyle = 'rgba(24,32,16,0.45)';
+  ctx.fillStyle = 'rgba(24,32,16,0.58)';
   ctx.fillRect(0, 0, 1280, 480);
+  // One dark card behind the whole title block: the title, taglines and
+  // controls must never collide with the garden beds behind them.
+  plate(ctx, 250, 118, 780, 272, 18);
   text(ctx, 'BLOOMHAVEN', 640, 150, 64, '#ffe066', 'center', true);
   text(ctx, 'A cozy gardening game — till, plant, water, harvest, sell.', 640, 186, 18, '#ffffff', 'center');
   text(ctx, 'Eight crops, five garden phases, bees, pests, Pip the cat and neighbour Marigold.', 640, 212, 15, '#d8f5c8', 'center');

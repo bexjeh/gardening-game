@@ -172,7 +172,7 @@ function handleClick(mx, my) {
         if (sold.count > 0) { sfx.coin(); particles.floatText(640, 200, `Sold ${sold.count} crops for ${sold.earned} 🪙`, '#ffd23e'); }
         else sfx.error();
       }
-    } else if (my < 46 || my > 434 || mx < 340 || mx > 940) closeShop();
+    } else if (my < 80 || my > 460 || mx < 340 || mx > 940) closeShop();
     return;
   }
   // HUD buttons.
@@ -274,7 +274,9 @@ function render() {
   drawDayTint(ctx, world);
   if (world.screen !== 'title') {
     drawHudTop(ctx, world, hudButtons);
-    drawHudBottom(ctx, world, world.screen === 'play' && !world.shopOpen ? playerHint(player, world) : '');
+    // The shop is a modal between the top and bottom HUD: hide the bottom
+    // bars while it is open, or its panel slices the HARVEST label in half.
+    if (!world.shopOpen) drawHudBottom(ctx, world, world.screen === 'play' ? playerHint(player, world) : '');
   }
   if (world.shopOpen) shopRects = drawShop(ctx, world);
   if (helpOpen) drawHelp(ctx);

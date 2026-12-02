@@ -87,7 +87,7 @@ export const CROP_ORDER = ['carrot', 'tomato', 'lettuce', 'sunflower', 'strawber
 export const SEASONS = [
   { name: 'Spring', tint: [150, 220, 160], goal: 120, sky: '#aee3f5', grass: '#7ec850' },
   { name: 'Summer', tint: [255, 225, 140], goal: 220, sky: '#8fd4f7', grass: '#69b844' },
-  { name: 'Autumn', tint: [255, 190, 110], goal: 300, sky: '#f2c98f', grass: '#a8a04a' },
+  { name: 'Autumn', tint: [255, 200, 120], goal: 300, sky: '#f2c98f', grass: '#bfae52' },
   { name: 'Winter', tint: [200, 215, 255], goal: 380, sky: '#cfdcef', grass: '#9db98a' },
 ];
 
