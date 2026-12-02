@@ -225,7 +225,7 @@ export function drawTitle(ctx, world, best, t = 0) {
   // controls must never collide with the garden beds behind them.
   plate(ctx, 250, 118, 780, 272, 18);
   text(ctx, 'BLOOMHAVEN', 640, 150, 64, '#ffe066', 'center', true);
-  text(ctx, 'A cozy gardening game — till, plant, water, harvest, sell.', 640, 186, 18, '#ffffff', 'center');
+  text(ctx, 'Marigold trusted you with her last seed packets — one year to feed the lane.', 640, 186, 18, '#ffffff', 'center');
   text(ctx, 'Eight crops, five garden phases, bees, pests, Pip the cat and neighbour Marigold.', 640, 212, 15, '#d8f5c8', 'center');
   const pulse = 0.6 + Math.sin(t * 2.5) * 0.4;
   ctx.globalAlpha = pulse;
