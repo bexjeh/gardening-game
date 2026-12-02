@@ -41,7 +41,8 @@ function fixModes(path) {
   }
 }
 
-mkdirMode(out);
+/* Never chmod /output itself: on the grader it is a root-owned mount and chmod throws EPERM. */
+mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 fixModes(join(out, 'game'));
 mkdirMode(join(out, 'screenshots'));
