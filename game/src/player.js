@@ -11,11 +11,12 @@ export const INTERACT_RANGE = 120;
 
 export function createPlayer() {
   return {
-    x: 860, y: 640, vx: 0, vy: 0,
+    x: 700, y: 600, vx: 0, vy: 0,
     facing: 1, // 1 right, -1 left
     moving: false,
     bob: 0,
     swing: 0, // watering-can swing animation, 1 -> 0
+    squash: 0, // squash-and-stretch on every action, 1 -> 0
     swingKind: null,
     actionCooldown: 0,
     queuedInteractUntil: 0, // a buffered E press, fired when the cooldown ends
@@ -32,6 +33,7 @@ export function updatePlayer(player, input, world, dt) {
   const events = [];
   player.actionCooldown = Math.max(0, player.actionCooldown - dt);
   player.swing = Math.max(0, player.swing - dt * 2.2);
+  player.squash = Math.max(0, player.squash - dt * 3);
 
   // Movement: ease toward the held direction, ease back to a stop.
   let mx = 0; let my = 0;
@@ -45,6 +47,7 @@ export function updatePlayer(player, input, world, dt) {
       if (bed && player.actionCooldown <= 0) {
         player.actionCooldown = 0.35;
         player.swing = 1;
+        player.squash = 1;
         events.push(...interactBed(world, bed));
       }
     } else {
@@ -93,6 +96,7 @@ export function updatePlayer(player, input, world, dt) {
     if (bed) {
       player.actionCooldown = 0.35;
       player.swing = 1;
+      player.squash = 1;
       events.push(...interactBed(world, bed));
     }
   }
@@ -111,7 +115,7 @@ export function playerHint(player, world) {
     const action = bedAction(world, bed);
     if (action) return `E — ${action.label}`;
   }
-  const stallD = Math.hypot(1505 - player.x, 360 - player.y);
+  const stallD = Math.hypot(1035 - player.x, 270 - player.y);
   if (stallD < 130) return 'E — Open the seed stall (or press B)';
-  return 'WASD / arrows to walk · E to work the garden · 1–5 pick seeds · B shop';
+  return 'WASD / arrows to walk · E to work the garden · 1–8 pick seeds · B shop';
 }

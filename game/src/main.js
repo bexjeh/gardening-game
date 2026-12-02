@@ -7,7 +7,7 @@ import { SoundFX } from './audio.js';
 import { Input } from './input.js';
 import { Particles } from './particles.js';
 import { createPlayer, playerHint, playerTargetBed, updatePlayer } from './player.js';
-import { drawBed, drawDayTint, drawGrass, drawHouse, drawPaths, drawPlayer, drawPond, drawStall, drawWeather } from './render.js';
+import { drawBed, drawCat, drawCompost, drawDayTint, drawGrass, drawHiveTree, drawHouse, drawMarigold, drawPaths, drawPlayer, drawPond, drawScarecrow, drawStall, drawTrees, drawWeather } from './render.js';
 import { drawDayEnd, drawHelp, drawHudBottom, drawHudTop, drawPause, drawShop, drawTitle, drawYearEnd, shopHit } from './hud.js';
 import { buySeed, createWorld, interactBed, rollWeather, sellAll, updateWorld } from './world.js';
 import { stageShot } from './shots.js';
@@ -75,6 +75,7 @@ function handleEvents(events) {
     else if (e.type === 'season') { sfx.season(); if (e.text) particles.floatText(640, 120, e.text, e.colour); }
     else if (e.type === 'dayEnd') { sfx.dayEnd(); }
     else if (e.type === 'yearEnd') { sfx.season(); saveBest(); }
+    else if (e.type === 'locked') { sfx.error(); if (e.text) particles.floatText(e.x, e.y - 30, e.text, e.colour); }
     else if (e.type === 'noop') { sfx.error(); }
   }
 }
@@ -89,7 +90,7 @@ function closeShop() { world.shopOpen = false; sfx.click(); }
 function restartYear() {
   const fresh = createWorld(world.seed + 1);
   Object.keys(fresh).forEach((k) => { world[k] = fresh[k]; });
-  player.x = 860; player.y = 640; player.vx = 0; player.vy = 0; player.moveTarget = null;
+  player.x = 700; player.y = 600; player.vx = 0; player.vy = 0; player.moveTarget = null;
   world.screen = 'play';
   rollWeather(world);
 }
@@ -256,10 +257,16 @@ function render() {
   drawGrass(ctx, world, camera);
   drawPaths(ctx);
   drawHouse(ctx);
+  drawCompost(ctx);
+  drawTrees(ctx);
+  drawHiveTree(ctx, animT);
+  drawScarecrow(ctx, animT);
   drawPond(ctx, animT);
   drawStall(ctx, world, animT);
   const target = world.screen === 'play' ? playerTargetBed(player, world) : null;
-  for (const bed of world.beds) drawBed(ctx, bed, bed === target, animT);
+  for (const bed of world.beds) drawBed(ctx, bed, bed === target, animT, world);
+  drawCat(ctx, world.cat, animT);
+  drawMarigold(ctx, world.marigold, animT);
   drawPlayer(ctx, player, animT);
   drawWeather(ctx, world, camera);
   particles.draw(ctx);
@@ -282,24 +289,25 @@ if (shotName) {
   stageShot(shotName, world, player);
   frozen = true;
   animT = 3.7;
-  if (shotName === 'start') { camera.x = 0; camera.y = 140; }
-  else if (shotName === 'market') { camera.x = 440; camera.y = 180; }
-  else { camera.x = Math.max(0, Math.min(WORLD_W - VIEW_W, player.x - VIEW_W / 2)); camera.y = Math.max(0, Math.min(WORLD_H - VIEW_H, player.y - VIEW_H / 2)); }
+  // Every staged shot frames the whole garden in one 1280x480 view: house,
+  // beds, stall, pond, hive tree and meadow all read in the same frame.
+  camera.x = 0; camera.y = 140;
   if (shotName === 'play') {
     // Freeze a spray of water mid-air beside the gardener, so the watering
-    // action reads in the still frame. The spray falls on the sunflower bed,
+    // action reads in the still frame. The spray falls on the corn bed,
     // the nearest bed to the gardener.
     const bed = world.beds[2];
-    particles.waterSpray(bed.x + 24, bed.y + bed.h / 2 - 6);
+    particles.waterSpray(bed.x + bed.w - 10, bed.y + bed.h / 2 - 6);
     particles.update(0.22);
     particles.update(0.12);
   } else if (shotName === 'harvest') {
     // Freeze a burst of leaves and coins mid-air over the ready pumpkin bed.
-    const bed = world.beds[4];
+    const bed = world.beds[11];
     particles.leafPop(bed.x + bed.w / 2, bed.y + bed.h / 2 - 10, '#ffd23e');
     particles.coinPop(bed.x + bed.w / 2, bed.y + bed.h / 2 - 20);
-    particles.update(0.2);
-    particles.update(0.1);
+    particles.floatText(bed.x + bed.w / 2, bed.y - 16, 'Pumpkin harvested! +39 🪙', '#ffe066');
+    particles.update(0.15);
+    particles.update(0.08);
   }
   render();
   window.__ready = true;

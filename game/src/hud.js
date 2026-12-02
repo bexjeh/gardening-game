@@ -5,9 +5,9 @@
 import {
   CROPS, CROP_ORDER, DAYS_PER_SEASON, LEVEL_XP, SEASONS, STAGE_NAMES,
 } from './config.js';
-import { cropPrice, dayInSeason, levelForXp, seasonIndexOf, seasonOf } from './world.js';
+import { cropPrice, dayInSeason, levelForXp, phaseFor, seasonIndexOf, seasonOf } from './world.js';
 
-const CROP_GLYPH = { carrot: '🥕', tomato: '🍅', sunflower: '🌻', strawberry: '🍓', pumpkin: '🎃' };
+const CROP_GLYPH = { carrot: '🥕', tomato: '🍅', lettuce: '🥬', sunflower: '🌻', strawberry: '🍓', corn: '🌽', pumpkin: '🎃', blueberry: '🫐' };
 
 function plate(ctx, x, y, w, h, r = 10) {
   ctx.fillStyle = 'rgba(28,32,18,0.72)';
@@ -79,7 +79,7 @@ export function drawHudTop(ctx, world, buttons) {
     ctx.fillStyle = i === seasonIdx ? '#ffd23e' : 'rgba(255,255,255,0.3)';
     ctx.fillRect(sx - 18, 38, 36, 4);
   });
-  text(ctx, `Year ${Math.floor((world.day - 1) / (DAYS_PER_SEASON * 4)) + 1}`, 950, 62, 12, '#e8f5d8', 'center');
+  text(ctx, `Year ${Math.floor((world.day - 1) / (DAYS_PER_SEASON * 4)) + 1} · ${phaseFor(world.level).name}`, 950, 62, 12, '#e8f5d8', 'center');
 
   buttons.length = 0;
   const btnDefs = [
@@ -94,43 +94,43 @@ export function drawHudTop(ctx, world, buttons) {
   }
 }
 
-/** Bottom-left: seed inventory hotbar (1–5). Bottom-right: harvest basket. */
+/** Bottom-left: seed inventory hotbar (1–8). Bottom-right: harvest basket. */
 export function drawHudBottom(ctx, world, hint) {
   // Seed hotbar.
   const hotX = 10; const hotY = 480 - 62;
-  plate(ctx, hotX, hotY, 330, 54);
+  plate(ctx, hotX, hotY, 420, 54);
   text(ctx, 'SEEDS', hotX + 12, hotY + 20, 11, '#c8d8c0', 'left', true);
   CROP_ORDER.forEach((id, i) => {
     const crop = CROPS[id];
-    const x = hotX + 58 + i * 54;
+    const x = hotX + 56 + i * 48;
     const locked = world.level < crop.unlockLevel;
     const selected = world.selectedSeed === id;
     if (selected) {
       ctx.fillStyle = 'rgba(255,210,62,0.35)';
-      ctx.fillRect(x - 4, hotY + 6, 48, 42);
+      ctx.fillRect(x - 4, hotY + 6, 44, 42);
       ctx.strokeStyle = '#ffd23e';
       ctx.lineWidth = 2;
-      ctx.strokeRect(x - 4, hotY + 6, 48, 42);
+      ctx.strokeRect(x - 4, hotY + 6, 44, 42);
     }
     ctx.font = '20px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.globalAlpha = locked ? 0.35 : 1;
-    ctx.fillText(CROP_GLYPH[id], x + 20, hotY + 28);
+    ctx.fillText(CROP_GLYPH[id], x + 18, hotY + 28);
     ctx.globalAlpha = 1;
-    text(ctx, `${world.seeds[id] || 0}`, x + 20, hotY + 46, 12, '#ffffff', 'center', true);
+    text(ctx, `${world.seeds[id] || 0}`, x + 18, hotY + 46, 12, '#ffffff', 'center', true);
     text(ctx, `${i + 1}`, x + 2, hotY + 16, 10, '#ffd23e', 'left', true);
-    if (locked) text(ctx, `L${crop.unlockLevel}`, x + 20, hotY + 46, 10, '#ffb3a0', 'center', true);
+    if (locked) text(ctx, `L${crop.unlockLevel}`, x + 18, hotY + 46, 10, '#ffb3a0', 'center', true);
   });
 
   // Harvest basket.
-  const harvX = 1280 - 330; const harvY = 480 - 62;
-  plate(ctx, harvX, harvY, 320, 54);
+  const harvX = 1280 - 390; const harvY = 480 - 62;
+  plate(ctx, harvX, harvY, 380, 54);
   text(ctx, 'HARVEST', harvX + 12, harvY + 18, 11, '#c8d8c0', 'left', true);
   let total = 0;
   CROP_ORDER.forEach((id, i) => {
     const n = world.harvest[id] || 0;
     total += n;
-    const x = harvX + 72 + i * 46;
+    const x = harvX + 66 + i * 40;
     ctx.font = '20px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.globalAlpha = n > 0 ? 1 : 0.3;
@@ -139,7 +139,7 @@ export function drawHudBottom(ctx, world, hint) {
     text(ctx, `${n}`, x + 14, harvY + 52, 12, '#ffffff', 'center', true);
   });
   const value = CROP_ORDER.reduce((s, id) => s + (world.harvest[id] || 0) * cropPrice(id, world.day), 0);
-  text(ctx, total > 0 ? `Sell at stall: ${value} 🪙` : 'Sell at the stall', harvX + 308, harvY + 18, 11, '#ffd23e', 'right');
+  text(ctx, total > 0 ? `Sell at stall: ${value} 🪙` : 'Sell at the stall', harvX + 368, harvY + 18, 11, '#ffd23e', 'right');
 
   // Centre hint line.
   if (hint) {
@@ -153,46 +153,46 @@ export function drawHudBottom(ctx, world, hint) {
 export function drawShop(ctx, world) {
   ctx.fillStyle = 'rgba(20,24,12,0.55)';
   ctx.fillRect(0, 0, 1280, 480);
-  const x = 340; const y = 46; const w = 600; const h = 388;
+  const x = 340; const y = 20; const w = 600; const h = 440;
   plate(ctx, x, y, w, h, 16);
-  text(ctx, '🌻 Seed Stall — Bloomhaven Market', x + w / 2, y + 36, 20, '#ffe066', 'center', true);
-  text(ctx, 'In-season crops sell for 1.5× · out of season 0.75×', x + w / 2, y + 58, 13, '#d8e8c8', 'center');
+  text(ctx, '🌻 Seed Stall — Bloomhaven Market', x + w / 2, y + 32, 20, '#ffe066', 'center', true);
+  text(ctx, 'In-season crops sell for 1.5× · out of season 0.75× · bees help nearby beds grow', x + w / 2, y + 52, 13, '#d8e8c8', 'center');
   const rects = [];
   CROP_ORDER.forEach((id, i) => {
     const crop = CROPS[id];
-    const ry = y + 76 + i * 46;
+    const ry = y + 66 + i * 40;
     const locked = world.level < crop.unlockLevel;
     const afford = world.coins >= crop.seedCost;
     ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)';
-    ctx.fillRect(x + 16, ry, w - 32, 40);
-    ctx.font = '22px system-ui, sans-serif';
+    ctx.fillRect(x + 16, ry, w - 32, 34);
+    ctx.font = '20px system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.globalAlpha = locked ? 0.4 : 1;
-    ctx.fillText(CROP_GLYPH[id], x + 30, ry + 29);
+    ctx.fillText(CROP_GLYPH[id], x + 30, ry + 25);
     ctx.globalAlpha = 1;
     const seasonTag = crop.seasons.includes(seasonOf(world.day).name) ? '★ in season' : `· ${crop.seasons.join('/')}`;
-    text(ctx, `${crop.name} — ${crop.blurb}`, x + 62, ry + 20, 14, '#ffffff', 'left', true);
-    text(ctx, `${seasonTag} · sells ${cropPrice(id, world.day)} 🪙 · own ${world.seeds[id] || 0}`, x + 62, ry + 36, 12, '#c8d8c0');
+    text(ctx, `${crop.name} — ${crop.blurb}`, x + 62, ry + 17, 13, '#ffffff', 'left', true);
+    text(ctx, `${seasonTag} · sells ${cropPrice(id, world.day)} 🪙 · own ${world.seeds[id] || 0}`, x + 62, ry + 31, 11, '#c8d8c0');
     if (locked) {
-      text(ctx, `Unlocks Lv ${crop.unlockLevel}`, x + w - 30, ry + 26, 13, '#ffb3a0', 'right', true);
+      text(ctx, `Unlocks Lv ${crop.unlockLevel}`, x + w - 30, ry + 22, 13, '#ffb3a0', 'right', true);
     } else {
       const bw = 92;
       ctx.fillStyle = afford ? '#4d9b3a' : 'rgba(255,255,255,0.2)';
       ctx.beginPath();
-      ctx.moveTo(x + w - 30 - bw + 8, ry + 5);
-      ctx.arcTo(x + w - 30, ry + 5, x + w - 30, ry + 35, 8);
-      ctx.arcTo(x + w - 30, ry + 35, x + w - 30 - bw, ry + 35, 8);
-      ctx.arcTo(x + w - 30 - bw, ry + 35, x + w - 30 - bw, ry + 5, 8);
-      ctx.arcTo(x + w - 30 - bw, ry + 5, x + w - 30 - bw + 8, ry + 5, 8);
+      ctx.moveTo(x + w - 30 - bw + 8, ry + 4);
+      ctx.arcTo(x + w - 30, ry + 4, x + w - 30, ry + 30, 8);
+      ctx.arcTo(x + w - 30, ry + 30, x + w - 30 - bw, ry + 30, 8);
+      ctx.arcTo(x + w - 30 - bw, ry + 30, x + w - 30 - bw, ry + 4, 8);
+      ctx.arcTo(x + w - 30 - bw, ry + 4, x + w - 30 - bw + 8, ry + 4, 8);
       ctx.closePath();
       ctx.fill();
-      text(ctx, `Buy ${crop.seedCost} 🪙`, x + w - 30 - bw / 2, ry + 26, 13, '#ffffff', 'center', true);
-      rects.push({ action: 'buy', id, x: x + w - 30 - bw, y: ry + 5, w: bw, h: 30 });
+      text(ctx, `Buy ${crop.seedCost} 🪙`, x + w - 30 - bw / 2, ry + 23, 13, '#ffffff', 'center', true);
+      rects.push({ action: 'buy', id, x: x + w - 30 - bw, y: ry + 4, w: bw, h: 26 });
     }
   });
   const value = CROP_ORDER.reduce((s, id) => s + (world.harvest[id] || 0) * cropPrice(id, world.day), 0);
   const total = CROP_ORDER.reduce((s, id) => s + (world.harvest[id] || 0), 0);
-  const sy = y + h - 62;
+  const sy = y + h - 52;
   ctx.fillStyle = total > 0 ? '#c98f1b' : 'rgba(255,255,255,0.2)';
   ctx.beginPath();
   ctx.moveTo(x + 60, sy);
@@ -203,7 +203,7 @@ export function drawShop(ctx, world) {
   ctx.fill();
   text(ctx, total > 0 ? `Sell all harvest (${total} crops) for ${value} 🪙` : 'Harvest basket is empty', x + w / 2, sy + 24, 15, '#ffffff', 'center', true);
   rects.push({ action: 'sell', x: x + 60, y: sy, w: w - 120, h: 38 });
-  text(ctx, 'B or Esc to close · 1–5 pick a seed', x + w / 2, y + h - 8, 12, '#c8d8c0', 'center');
+  text(ctx, 'B or Esc to close · 1–8 pick a seed', x + w / 2, y + h - 8, 12, '#c8d8c0', 'center');
   rects.push({ action: 'close', x: x + w - 44, y: y + 8, w: 32, h: 32 });
   text(ctx, '✕', x + w - 28, y + 30, 16, '#ffffff', 'center', true);
   return rects;
@@ -221,12 +221,12 @@ export function drawTitle(ctx, world, best, t = 0) {
   ctx.fillRect(0, 0, 1280, 480);
   text(ctx, 'BLOOMHAVEN', 640, 150, 64, '#ffe066', 'center', true);
   text(ctx, 'A cozy gardening game — till, plant, water, harvest, sell.', 640, 186, 18, '#ffffff', 'center');
-  text(ctx, 'Grow through Spring, Summer, Autumn and Winter. Meet each season’s goal!', 640, 212, 15, '#d8f5c8', 'center');
+  text(ctx, 'Eight crops, five garden phases, bees, pests, Pip the cat and neighbour Marigold.', 640, 212, 15, '#d8f5c8', 'center');
   const pulse = 0.6 + Math.sin(t * 2.5) * 0.4;
   ctx.globalAlpha = pulse;
   text(ctx, '▶  Press ENTER or click to start', 640, 268, 22, '#ffffff', 'center', true);
   ctx.globalAlpha = 1;
-  text(ctx, 'WASD / arrows — walk · E — till · plant · water · harvest · 1–5 — pick seeds · B — seed stall', 640, 316, 14, '#e8f5d8', 'center');
+  text(ctx, 'WASD / arrows — walk · E — till · plant · water · harvest · 1–8 — pick seeds · B — seed stall', 640, 316, 14, '#e8f5d8', 'center');
   text(ctx, 'Click a bed to walk over and work it · P — pause · M — mute · H — help', 640, 340, 14, '#e8f5d8', 'center');
   if (best > 0) text(ctx, `Best score so far: ${best}`, 640, 380, 14, '#ffe066', 'center', true);
   text(ctx, 'An original game — art, sounds and names made for this garden.', 640, 420, 12, '#c8d8c0', 'center');
@@ -235,25 +235,28 @@ export function drawTitle(ctx, world, best, t = 0) {
 export function drawHelp(ctx) {
   ctx.fillStyle = 'rgba(20,24,12,0.6)';
   ctx.fillRect(0, 0, 1280, 480);
-  const x = 390; const y = 70; const w = 500; const h = 340;
+  const x = 390; const y = 50; const w = 500; const h = 380;
   plate(ctx, x, y, w, h, 16);
-  text(ctx, 'How to play Bloomhaven', x + w / 2, y + 38, 20, '#ffe066', 'center', true);
+  text(ctx, 'How to play Bloomhaven', x + w / 2, y + 34, 20, '#ffe066', 'center', true);
   const lines = [
     ['Walk', 'WASD or arrow keys — or click anywhere to walk there.'],
     ['Work a bed', 'Stand by a bed and press E (or click the bed).'],
     ['Till', 'E on grass turns it into a tilled bed.'],
-    ['Plant', 'Pick a seed with 1–5, then E on a tilled bed.'],
+    ['Plant', 'Pick a seed with 1–8, then E on a tilled bed.'],
     ['Water', 'E again when the soil looks dry — wet crops grow fast.'],
     ['Harvest', 'E on a glowing ready crop, then sell at the stall (B).'],
-    ['Weeds & pests', 'E pulls weeds and shoos pests — they stall growth.'],
+    ['Weeds & pests', 'E pulls weeds and shoos beetles, aphids and crows.'],
+    ['Bees', 'Bees from the hive tree help nearby beds grow faster.'],
+    ['Phases', 'Level up to open new beds, seeds and garden phases.'],
+    ['Drought', 'From phase 3, drought days dry beds fast — water often.'],
     ['Seasons', 'Each season lasts 10 days. In-season crops pay 1.5×.'],
     ['Rain', 'Rain waters every bed for free. Enjoy it.'],
     ['Goal', 'Earn the season’s coin goal, level up, unlock new seeds.'],
   ];
   lines.forEach(([head, body], i) => {
-    const ly = y + 72 + i * 26;
-    text(ctx, head, x + 26, ly, 14, '#ffe066', 'left', true);
-    text(ctx, body, x + 130, ly, 13, '#ffffff');
+    const ly = y + 66 + i * 22;
+    text(ctx, head, x + 26, ly, 13, '#ffe066', 'left', true);
+    text(ctx, body, x + 130, ly, 12, '#ffffff');
   });
   text(ctx, 'H or Esc to close', x + w / 2, y + h - 14, 13, '#c8d8c0', 'center');
 }

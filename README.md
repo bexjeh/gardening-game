@@ -21,17 +21,18 @@ No build step, no network requests — plain static files, vanilla canvas 2D, an
 
 - **WASD / arrow keys** — walk (or click anywhere to walk there)
 - **E / Space** — till · plant · water · harvest · pull weeds · shoo pests
-- **1–5** — pick a seed (carrot, tomato, sunflower, strawberry, pumpkin)
+- **1–8** — pick a seed (carrot, tomato, lettuce, sunflower, strawberry, corn, pumpkin, blueberry)
 - **B** — open the seed stall (buy seeds, sell the harvest)
 - **X** — sell the whole harvest at the stall
 - **P / Esc** — pause · **H** — help · **M** — mute · **R** — restart the year
 
 ## The garden
 
-- Five original crops, each with distinct sprout / growing / mature / ready art: carrot, tomato, sunflower, strawberry, pumpkin.
-- Four seasons of 10 days, a season calendar with day dots and a sun arc, rain that waters every bed for free, butterflies, and a day that ends cleanly with a summary.
-- Progression: XP and levels unlock new seeds; season goals push you to plant what the season rewards.
-- Game feel: input buffering, gradual acceleration and deceleration, a smooth-follow camera, particles, floating text, screen shake on harvest, and a sound for every action.
+- Eight original crops, each with distinct sprout / growing / mature / ready art: carrot, tomato, lettuce, sunflower, strawberry, corn, pumpkin, blueberry.
+- Five garden phases: level up to open new beds (6 at the start, all 12 by level 4), new seeds, and new challenges — weeds, then beetles, aphids and crows, then drought days that dry beds fast.
+- Four seasons of 10 days, a season calendar with day dots and a sun arc, rain that waters every bed for free, butterflies, bees from the hive tree that help nearby beds grow, Pip the garden cat, and neighbour Marigold strolling the path — and a day that ends cleanly with a summary.
+- Progression: XP and levels unlock new seeds and beds; season goals push you to plant what the season rewards.
+- Game feel: input buffering, gradual acceleration and deceleration, a smooth-follow camera, squash-and-stretch on every action, particles, floating text, screen shake on harvest, and a sound for every action.
 
 ## Screenshots
 

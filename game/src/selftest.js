@@ -3,7 +3,7 @@
 // shop — and records every state transition into window.__selftest, so a
 // headless run can prove the loop works end to end without a live browser.
 import { CROPS, STEP } from './config.js';
-import { buySeed, interactBed, sellAll, updateWorld } from './world.js';
+import { buySeed, interactBed, phaseFor, sellAll, updateWorld } from './world.js';
 
 export function runSelfTest(game) {
   const log = [];
@@ -86,9 +86,19 @@ export function runSelfTest(game) {
   check('weed', bed2.weed === false, `weed cleared`);
   world.selectedSeed = 'carrot';
   interactBed(world, bed2);
-  bed2.pest = true;
+  bed2.pest = 'aphid';
   events = interactBed(world, bed2);
-  check('pest', bed2.pest === false, `pest shooed`);
+  check('pest', bed2.pest === null, `aphid shooed`);
+
+  // 10. A locked bed refuses work and says which level opens it.
+  const lockedBed = world.beds[11]; // opens at level 4
+  events = interactBed(world, lockedBed);
+  check('lockedBed', lockedBed.tilled === false && events.some((e) => e.type === 'locked'),
+    `bed 11 locked at level ${world.level}, events=${events.map((e) => e.type).join(',')}`);
+
+  // 11. Eight crops in the game, and the phase matches the level.
+  check('eightCrops', Object.keys(CROPS).length === 8, `crops=${Object.keys(CROPS).join(',')}`);
+  check('phase', phaseFor(world.level).name === 'First Sprouts', `phase=${phaseFor(world.level).name}`);
 
   // 10. Movement physics: velocity eases in and out, never snaps.
   player.vx = 0; player.vy = 0;

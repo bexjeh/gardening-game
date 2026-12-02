@@ -3,10 +3,10 @@
 // every rule change returns events so main.js can answer with particles
 // and sound instead of this file knowing about them.
 import {
-  BED_GAP_X, BED_GAP_Y, BED_H, BED_W, CROPS, CROP_ORDER, DAYS_PER_SEASON,
-  DAY_LENGTH, GARDEN_X, GARDEN_Y, LEVEL_XP, PEST_EVERY, SEASONS,
-  SEASONS_PER_YEAR, START_COINS, WEED_EVERY, WORLD_H, WORLD_W,
-  XP_HARVEST, XP_PLANT, XP_SELL, XP_WATER,
+  BED_GAP_X, BED_GAP_Y, BED_H, BED_W, BED_UNLOCK_LEVEL, COMPOST, CROPS, CROP_ORDER,
+  DAYS_PER_SEASON, DAY_LENGTH, GARDEN_X, GARDEN_Y, HIVE_TREE, LEVEL_XP, PESTS,
+  PEST_EVERY, PHASES, SEASONS, SEASONS_PER_YEAR, START_COINS, WEED_EVERY, WORLD_H,
+  WORLD_W, XP_HARVEST, XP_PLANT, XP_SELL, XP_WATER,
 } from './config.js';
 import { makeRng, randPick } from './random.js';
 
@@ -18,6 +18,12 @@ export function dayInSeason(day) {
 }
 export function seasonOf(day) {
   return SEASONS[seasonIndexOf(day)];
+}
+
+export function phaseFor(level) {
+  let phase = PHASES[0];
+  for (const p of PHASES) if (level >= p.level) phase = p;
+  return phase;
 }
 
 /** Price of one harvested crop, with the season bonus applied. */
@@ -33,6 +39,15 @@ export function growthRate(cropId, day) {
   return crop.seasons.includes(seasonOf(day).name) ? 1.35 : 0.7;
 }
 
+/** Bees from the hive tree pollinate beds nearby: they grow 25% faster. */
+export function beeBoost(bed) {
+  const hx = HIVE_TREE.x + HIVE_TREE.w / 2;
+  const hy = HIVE_TREE.y + HIVE_TREE.h;
+  const dx = bed.x + bed.w / 2 - hx;
+  const dy = bed.y + bed.h / 2 - hy;
+  return Math.hypot(dx, dy) < 300 ? 1.25 : 1;
+}
+
 export function levelForXp(xp) {
   let level = 1;
   for (let i = 0; i < LEVEL_XP.length; i += 1) {
@@ -46,12 +61,13 @@ export function createWorld(seed) {
   const beds = [];
   for (let row = 0; row < 3; row += 1) {
     for (let col = 0; col < 4; col += 1) {
+      const index = row * 4 + col;
       beds.push({
         x: GARDEN_X + col * (BED_W + BED_GAP_X),
         y: GARDEN_Y + row * (BED_H + BED_GAP_Y),
         w: BED_W, h: BED_H,
-        tilled: false, crop: null, water: 0, weed: false, pest: false,
-        wobble: 0,
+        tilled: false, crop: null, water: 0, weed: false, pest: null,
+        wobble: 0, pop: 0, unlockLevel: BED_UNLOCK_LEVEL[index],
       });
     }
   }
@@ -66,19 +82,31 @@ export function createWorld(seed) {
       size: 4 + rng() * 5,
     });
   }
+  // The flower meadow east of the garden: dense, colourful, full of bees.
+  const meadow = [];
+  for (let i = 0; i < 60; i += 1) {
+    meadow.push({
+      x: 1180 + rng() * 480,
+      y: 380 + rng() * 620,
+      hue: Math.floor(rng() * 5),
+      size: 3 + rng() * 4,
+      sway: rng() * Math.PI * 2,
+    });
+  }
   return {
     seed,
     rng,
     beds,
     decor,
+    meadow,
     coins: START_COINS,
-    seeds: { carrot: 3, tomato: 2, sunflower: 0, strawberry: 0, pumpkin: 0 },
-    harvest: { carrot: 0, tomato: 0, sunflower: 0, strawberry: 0, pumpkin: 0 },
+    seeds: { carrot: 3, tomato: 2, lettuce: 0, sunflower: 0, strawberry: 0, corn: 0, pumpkin: 0, blueberry: 0 },
+    harvest: { carrot: 0, tomato: 0, lettuce: 0, sunflower: 0, strawberry: 0, corn: 0, pumpkin: 0, blueberry: 0 },
     xp: 0,
     level: 1,
     day: 1,
     timeOfDay: 0.12, // 0 = dawn, 1 = dusk
-    weather: 'sunny', // sunny | cloudy | rain
+    weather: 'sunny', // sunny | cloudy | rain | drought
     weatherTimer: 40,
     weedTimer: WEED_EVERY,
     pestTimer: PEST_EVERY,
@@ -101,7 +129,12 @@ export function createWorld(seed) {
     endless: false,
     rainDrops: [],
     butterflies: [],
-    muted: false,
+    bees: [],
+    // Pip the garden cat, asleep by the pond until the gardener walks by.
+    cat: { x: 1080, y: 560, tx: 1080, ty: 560, t: 0, asleep: true },
+    // Marigold, the neighbour gardener, strolls the bottom path with her basket.
+    marigold: { x: 200, y: 610, dir: 1, t: 0 },
+    compost: { x: COMPOST.x, y: COMPOST.y },
   };
 }
 
@@ -118,12 +151,17 @@ export function nearestBed(world, x, y, range) {
   return best;
 }
 
+export function bedLocked(world, bed) {
+  return world.level < bed.unlockLevel;
+}
+
 /** What the interact key would do at this bed, in plain words for the hint line. */
 export function bedAction(world, bed) {
   if (!bed) return null;
+  if (bedLocked(world, bed)) return { verb: 'locked', label: `Opens at level ${bed.unlockLevel}` };
   if (!bed.tilled) return { verb: 'till', label: 'Till the soil' };
   if (bed.weed) return { verb: 'weed', label: 'Pull the weed' };
-  if (bed.pest) return { verb: 'pest', label: 'Shoo the pest' };
+  if (bed.pest) return { verb: 'pest', label: `Shoo the ${PESTS[bed.pest].name.toLowerCase()}` };
   if (!bed.crop) {
     const crop = CROPS[world.selectedSeed];
     if (world.level < crop.unlockLevel) return { verb: 'locked', label: `${crop.name} unlocks at level ${crop.unlockLevel}` };
@@ -145,7 +183,9 @@ export function interactBed(world, bed) {
   if (!action) return events;
   const cx = bed.x + bed.w / 2;
   const cy = bed.y + bed.h / 2;
-  if (action.verb === 'till') {
+  if (action.verb === 'locked' || action.verb === 'noseed') {
+    events.push({ type: 'locked', x: cx, y: cy, text: action.label, colour: '#ffb3a0', sound: 'error' });
+  } else if (action.verb === 'till') {
     bed.tilled = true;
     bed.wobble = 1;
     events.push({ type: 'till', x: cx, y: cy, sound: 'till' });
@@ -153,13 +193,15 @@ export function interactBed(world, bed) {
     bed.weed = false;
     events.push({ type: 'weed', x: cx, y: cy, text: 'Weed pulled!', colour: '#b8e986', sound: 'weed' });
   } else if (action.verb === 'pest') {
-    bed.pest = false;
-    events.push({ type: 'pest', x: cx, y: cy, text: 'Pest shooed!', colour: '#ffd23e', sound: 'pest' });
+    const name = PESTS[bed.pest].name;
+    bed.pest = null;
+    events.push({ type: 'pest', x: cx, y: cy, text: `${name} shooed!`, colour: '#ffd23e', sound: 'pest' });
   } else if (action.verb === 'plant') {
     const id = world.selectedSeed;
     world.seeds[id] -= 1;
     bed.crop = { type: id, growth: 0, stage: 0 };
     bed.water = 0.6;
+    bed.pop = 1;
     world.totalPlanted += 1;
     world.xp += XP_PLANT;
     events.push({ type: 'plant', x: cx, y: cy, text: `${CROPS[id].name} planted`, colour: '#b8e986', sound: 'plant' });
@@ -177,7 +219,7 @@ export function interactBed(world, bed) {
     bed.crop = null;
     bed.water = 0.25;
     bed.wobble = 1;
-    events.push({ type: 'harvest', x: cx, y: cy - 20, text: `+1 ${CROPS[id].name}`, colour: '#ffe066', sound: 'harvest', shake: 5, value: price });
+    events.push({ type: 'harvest', x: cx, y: cy - 20, text: `+1 ${CROPS[id].name} · ${price} 🪙`, colour: '#ffe066', sound: 'harvest', shake: 5, value: price });
   } else {
     events.push({ type: 'noop', x: cx, y: cy, sound: 'error' });
   }
@@ -216,12 +258,17 @@ export function buySeed(world, cropId) {
   return true;
 }
 
-/** Roll the weather for a new day. */
+/** Roll the weather for a new day. Drought days arrive from phase 3 on. */
 export function rollWeather(world) {
   const r = world.rng();
-  world.weather = r < 0.55 ? 'sunny' : r < 0.8 ? 'cloudy' : 'rain';
+  const droughtOk = world.level >= 3;
+  if (droughtOk && r < 0.14) world.weather = 'drought';
+  else if (r < 0.55) world.weather = 'sunny';
+  else if (r < 0.8) world.weather = 'cloudy';
+  else world.weather = 'rain';
   world.weatherTimer = 30 + world.rng() * 40;
   world.butterflies = [];
+  world.bees = [];
   if (world.weather !== 'rain') {
     const n = 2 + Math.floor(world.rng() * 3);
     for (let i = 0; i < n; i += 1) {
@@ -230,7 +277,21 @@ export function rollWeather(world) {
         t: world.rng() * 10, hue: Math.floor(world.rng() * 4),
       });
     }
+    for (let i = 0; i < 3; i += 1) {
+      world.bees.push({
+        x: HIVE_TREE.x + 20 + world.rng() * 40, y: HIVE_TREE.y + 60 + world.rng() * 40,
+        t: world.rng() * 10, target: null,
+      });
+    }
   }
+}
+
+/** Pick a pest kind for the gardener's level: beetles early, aphids and crows later. */
+function rollPestKind(world) {
+  const r = world.rng();
+  if (world.level >= 4 && r < 0.25) return 'crow';
+  if (world.level >= 3 && r < 0.5) return 'aphid';
+  return 'bug';
 }
 
 /** Advance the world by dt seconds. Returns events for main.js. */
@@ -246,11 +307,15 @@ export function updateWorld(world, dt) {
     return events;
   }
 
-  // Weather drifts; rain slowly waters every tilled bed.
+  // Weather drifts; rain slowly waters every tilled bed; drought dries them fast.
   world.weatherTimer -= dt;
   if (world.weatherTimer <= 0) {
     const r = world.rng();
-    world.weather = r < 0.55 ? 'sunny' : r < 0.8 ? 'cloudy' : 'rain';
+    const droughtOk = world.level >= 3;
+    if (droughtOk && r < 0.14) world.weather = 'drought';
+    else if (r < 0.55) world.weather = 'sunny';
+    else if (r < 0.8) world.weather = 'cloudy';
+    else world.weather = 'rain';
     world.weatherTimer = 30 + world.rng() * 40;
   }
   if (world.weather === 'rain') {
@@ -271,30 +336,79 @@ export function updateWorld(world, dt) {
     b.x += Math.sin(b.t * 1.3) * 22 * dt;
     b.y += Math.cos(b.t * 0.9) * 14 * dt;
   }
+  // Bees loop between the hive and the nearest flowering bed.
+  for (const bee of world.bees) {
+    bee.t += dt;
+    if (!bee.target || world.rng() < dt * 0.1) {
+      const flowering = world.beds.filter((b) => b.crop && b.crop.stage >= 1);
+      bee.target = flowering.length > 0
+        ? randPick(world.rng, flowering)
+        : null;
+    }
+    const hx = HIVE_TREE.x + HIVE_TREE.w / 2;
+    const hy = HIVE_TREE.y + HIVE_TREE.h - 20;
+    const tx = bee.target ? bee.target.x + bee.target.w / 2 : hx;
+    const ty = bee.target ? bee.target.y + 10 : hy;
+    const dx = tx - bee.x; const dy = ty - bee.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 6) { bee.x += (dx / d) * 55 * dt; bee.y += (dy / d) * 55 * dt; }
+    bee.x += Math.sin(bee.t * 9) * 14 * dt;
+    bee.y += Math.cos(bee.t * 7) * 10 * dt;
+  }
+
+  // Pip the cat: asleep by the pond, wakes after a while and wanders the paths.
+  const cat = world.cat;
+  cat.t += dt;
+  if (cat.asleep) {
+    if (cat.t > 18) cat.asleep = false;
+  } else {
+    const dx = cat.tx - cat.x; const dy = cat.ty - cat.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 12) {
+      if (world.rng() < dt * 0.25) {
+        cat.tx = 950 + world.rng() * 260;
+        cat.ty = 540 + world.rng() * 160;
+      }
+    } else {
+      cat.x += (dx / d) * 42 * dt;
+      cat.y += (dy / d) * 42 * dt;
+    }
+  }
+
+  // Marigold strolls the bottom path, basket in hand, and waves as she passes.
+  const m = world.marigold;
+  m.t += dt;
+  m.x += m.dir * 26 * dt;
+  if (m.x > 1560) m.dir = -1;
+  if (m.x < 160) m.dir = 1;
 
   // Crops grow; water dries; a dry bed grows slowly, a wet one fast.
+  // Drought dries beds three times faster; bees pollinate nearby beds.
   for (const bed of world.beds) {
     bed.wobble = Math.max(0, bed.wobble - dt * 3);
+    bed.pop = Math.max(0, bed.pop - dt * 2.5);
     if (!bed.crop) continue;
     const crop = CROPS[bed.crop.type];
     const wet = bed.water > 0.15;
-    let rate = (1 / crop.growTime) * growthRate(bed.crop.type, world.day);
+    let rate = (1 / crop.growTime) * growthRate(bed.crop.type, world.day) * beeBoost(bed);
     if (bed.pest || bed.weed) rate *= 0.15;
     else if (!wet) rate *= 0.35;
     bed.crop.growth = Math.min(1, bed.crop.growth + rate * dt);
     const stage = bed.crop.growth >= 1 ? 3 : bed.crop.growth >= 0.66 ? 2 : bed.crop.growth >= 0.33 ? 1 : 0;
     if (stage !== bed.crop.stage) {
       bed.crop.stage = stage;
+      bed.pop = 1;
       events.push({ type: 'grow', x: bed.x + bed.w / 2, y: bed.y + 10, sparkle: true });
     }
-    bed.water = Math.max(0, bed.water - dt * 0.012);
+    const dryRate = world.weather === 'drought' ? 0.036 : 0.012;
+    bed.water = Math.max(0, bed.water - dt * dryRate);
   }
 
   // Weeds sprout on a random tilled bed; pests visit a random growing crop.
   world.weedTimer -= dt;
   if (world.weedTimer <= 0) {
     world.weedTimer = WEED_EVERY + world.rng() * 8;
-    const tilled = world.beds.filter((b) => b.tilled && !b.weed);
+    const tilled = world.beds.filter((b) => b.tilled && !b.weed && !bedLocked(world, b));
     if (tilled.length > 0) {
       const bed = randPick(world.rng, tilled);
       bed.weed = true;
@@ -304,24 +418,31 @@ export function updateWorld(world, dt) {
   world.pestTimer -= dt;
   if (world.pestTimer <= 0) {
     world.pestTimer = PEST_EVERY + world.rng() * 10;
-    const growing = world.beds.filter((b) => b.crop && b.crop.growth < 1 && !b.pest);
+    const growing = world.beds.filter((b) => b.crop && b.crop.growth < 1 && !b.pest && !bedLocked(world, b));
     if (growing.length > 0) {
       const bed = randPick(world.rng, growing);
-      bed.pest = true;
-      events.push({ type: 'pestSpawn', x: bed.x + bed.w / 2, y: bed.y + 20, text: 'A pest is nibbling!', colour: '#ffb3a0' });
+      bed.pest = rollPestKind(world);
+      events.push({ type: 'pestSpawn', x: bed.x + bed.w / 2, y: bed.y + 20, text: `${PESTS[bed.pest].blurb}`, colour: '#ffb3a0' });
     }
   }
 
-  // Level ups.
+  // Level ups: new beds and seeds open, and the phase turns.
   const level = levelForXp(world.xp);
   if (level > world.level) {
+    const before = world.level;
     world.level = level;
-    const unlocked = CROP_ORDER.filter((id) => CROPS[id].unlockLevel === level);
+    const unlockedCrops = CROP_ORDER.filter((id) => CROPS[id].unlockLevel === level);
+    const unlockedBeds = world.beds.filter((b) => b.unlockLevel === level).length;
+    const phase = phaseFor(level);
+    const parts = [];
+    if (unlockedCrops.length > 0) parts.push(`${CROPS[unlockedCrops[0]].name} seeds unlocked!`);
+    if (unlockedBeds > 0) parts.push(`${unlockedBeds} new beds open!`);
     events.push({
       type: 'levelUp', x: 0, y: 0, sound: 'levelUp',
-      text: unlocked.length > 0 ? `Level ${level}! ${CROPS[unlocked[0]].name} seeds unlocked!` : `Level ${level}!`,
+      text: `Level ${level}! ${parts.join(' ')} — ${phase.name}`,
       colour: '#ffe066',
     });
+    void before;
   }
   return events;
 }
